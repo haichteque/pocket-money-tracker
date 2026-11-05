@@ -1,5 +1,5 @@
 /**
- * Home Screen — Lists all budget entries with a FAB for creating new ones.
+ * Budgets tab — lists all budget entries with a FAB for creating new ones.
  */
 import React from 'react';
 import {
@@ -31,13 +31,11 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Pocket Money</Text>
         <Text style={styles.headerSubtitle}>Track your budgets</Text>
       </View>
 
-      {/* Entry list */}
       {state.entries.length === 0 ? (
         <EmptyState />
       ) : (
@@ -55,7 +53,6 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* FAB */}
       <FAB onPress={() => router.push('/create')} />
     </SafeAreaView>
   );
@@ -90,6 +87,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.xl,
-    paddingBottom: 100,
+    paddingBottom: 200,
   },
 });

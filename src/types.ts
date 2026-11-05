@@ -28,3 +28,25 @@ export type ExpenseFormData = {
   task: string;
   cost: string;
 };
+
+export type LoanDirection = 'lent' | 'borrowed';
+
+export interface Repayment {
+  id: string;
+  amount: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface Loan {
+  id: string;
+  person: string;
+  amount: number;
+  currency: string;
+  direction: LoanDirection;
+  note: string;
+  settled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  repayments: Repayment[];
+}

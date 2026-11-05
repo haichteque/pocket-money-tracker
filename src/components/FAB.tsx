@@ -3,13 +3,15 @@
  */
 import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
-import { Colors, Spacing, Shadow, FontSize, FontWeight } from '@/constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors, Shadow, FontSize, FontWeight } from '@/constants/theme';
 
 interface FABProps {
   onPress: () => void;
 }
 
 export function FAB({ onPress }: FABProps) {
+  const insets = useSafeAreaInsets();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -34,7 +36,7 @@ export function FAB({ onPress }: FABProps) {
     <Animated.View
       style={[
         styles.container,
-        { transform: [{ scale: scaleAnim }] },
+        { bottom: insets.bottom + 72, transform: [{ scale: scaleAnim }] },
       ]}
     >
       <Pressable
@@ -52,8 +54,7 @@ export function FAB({ onPress }: FABProps) {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: Spacing.xxl,
-    right: Spacing.xxl,
+    right: 24,
     ...Shadow.lg,
   },
   button: {

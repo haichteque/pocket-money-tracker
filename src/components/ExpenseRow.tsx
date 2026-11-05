@@ -19,9 +19,18 @@ interface ExpenseRowProps {
   currency: string;
   index: number;
   onDelete: (id: string) => void;
+  onPress: (expense: Expense) => void;
+  isEditing?: boolean;
 }
 
-export function ExpenseRow({ expense, currency, index, onDelete }: ExpenseRowProps) {
+export function ExpenseRow({
+  expense,
+  currency,
+  index,
+  onDelete,
+  onPress,
+  isEditing = false,
+}: ExpenseRowProps) {
   const translateX = useRef(new Animated.Value(0)).current;
   const deleteThreshold = -80;
 
@@ -66,25 +75,28 @@ export function ExpenseRow({ expense, currency, index, onDelete }: ExpenseRowPro
       <Animated.View
         style={[
           styles.container,
+          isEditing && styles.containerEditing,
           { transform: [{ translateX }] },
         ]}
         {...panResponder.panHandlers}
       >
-        <View style={styles.indexContainer}>
-          <Text style={styles.indexText}>{index + 1}</Text>
-        </View>
+        <Pressable onPress={() => onPress(expense)} style={styles.pressable}>
+          <View style={styles.indexContainer}>
+            <Text style={styles.indexText}>{index + 1}</Text>
+          </View>
 
-        <View style={styles.content}>
-          <Text style={styles.task} numberOfLines={1}>
-            {expense.task}
-          </Text>
-        </View>
+          <View style={styles.content}>
+            <Text style={styles.task} numberOfLines={1}>
+              {expense.task}
+            </Text>
+          </View>
 
-        <View style={styles.costContainer}>
-          <Text style={styles.cost}>
-            −{formatCurrency(expense.cost, currency)}
-          </Text>
-        </View>
+          <View style={styles.costContainer}>
+            <Text style={styles.cost}>
+              −{formatCurrency(expense.cost, currency)}
+            </Text>
+          </View>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -112,13 +124,18 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
   },
   container: {
+    backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  containerEditing: {
+    backgroundColor: Colors.surfaceHighlight,
+  },
+  pressable: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   indexContainer: {
     width: 28,

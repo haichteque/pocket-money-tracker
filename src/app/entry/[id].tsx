@@ -2,7 +2,7 @@
  * Entry Detail Screen — Shows all expenses for an entry with real-time
  * budget calculation and a remaining budget bar.
  */
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -30,19 +30,20 @@ import {
   Shadow,
 } from '@/constants/theme';
 import {
-  formatCurrency,
   formatDate,
   getTotalExpenses,
   getRemainingBudget,
 } from '@/utils/helpers';
+import type { Expense } from '@/types';
 
 export default function EntryDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getEntry, addExpense, deleteExpense, deleteEntry } = useEntries();
+  const { getEntry, addExpense, updateExpense, deleteExpense, deleteEntry } = useEntries();
 
   const [taskInput, setTaskInput] = useState('');
   const [costInput, setCostInput] = useState('');
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const taskInputRef = useRef<TextInput>(null);
   const costInputRef = useRef<TextInput>(null);
   const listRef = useRef<FlatList>(null);
@@ -55,6 +56,17 @@ export default function EntryDetailScreen() {
   }, []);
 
   const entry = getEntry(id ?? '');
+  const canSubmit = taskInput.trim().length > 0 && parseFloat(costInput) > 0;
+
+  useEffect(() => {
+    if (!editingExpenseId || !entry) return;
+    const stillExists = entry.expenses.some((expense) => expense.id === editingExpenseId);
+    if (!stillExists) {
+      setEditingExpenseId(null);
+      setTaskInput('');
+      setCostInput('');
+    }
+  }, [entry, editingExpenseId]);
 
   if (!entry) {
     return (
@@ -72,15 +84,36 @@ export default function EntryDetailScreen() {
   const spent = getTotalExpenses(entry.expenses);
   const remaining = getRemainingBudget(entry);
 
+  const clearComposer = () => {
+    setEditingExpenseId(null);
+    setTaskInput('');
+    setCostInput('');
+  };
+
   const handleAddExpense = () => {
     const task = taskInput.trim();
     const cost = parseFloat(costInput);
     if (!task || isNaN(cost) || cost <= 0) return;
 
     addExpense(entry.id, task, cost);
-    setTaskInput('');
-    setCostInput('');
+    clearComposer();
     taskInputRef.current?.focus();
+  };
+
+  const handleStartEdit = (expense: Expense) => {
+    setEditingExpenseId(expense.id);
+    setTaskInput(expense.task);
+    setCostInput(String(expense.cost));
+    taskInputRef.current?.focus();
+  };
+
+  const handleSaveExpense = () => {
+    const task = taskInput.trim();
+    const cost = parseFloat(costInput);
+    if (!editingExpenseId || !task || isNaN(cost) || cost <= 0) return;
+
+    updateExpense(entry.id, editingExpenseId, task, cost);
+    clearComposer();
   };
 
   const handleDeleteExpense = (expenseId: string) => {
@@ -161,6 +194,8 @@ export default function EntryDetailScreen() {
               currency={entry.currency}
               index={index}
               onDelete={handleDeleteExpense}
+              onPress={handleStartEdit}
+              isEditing={item.id === editingExpenseId}
             />
           )}
           ListEmptyComponent={
@@ -181,8 +216,16 @@ export default function EntryDetailScreen() {
           keyboardShouldPersistTaps="handled"
         />
 
-        {/* Add expense input */}
+        {/* Add or edit expense input */}
         <View style={styles.addExpenseContainer}>
+          {editingExpenseId && (
+            <View style={styles.editingBanner}>
+              <Text style={styles.editingLabel}>Editing expense</Text>
+              <Pressable onPress={clearComposer} hitSlop={8}>
+                <Text style={styles.editingCancel}>Cancel</Text>
+              </Pressable>
+            </View>
+          )}
           <View style={styles.addExpenseInputs}>
             <TextInput
               ref={taskInputRef}
@@ -208,18 +251,25 @@ export default function EntryDetailScreen() {
               keyboardType="numeric"
               returnKeyType="done"
               onFocus={scrollToBottom}
-              onSubmitEditing={handleAddExpense}
+              onSubmitEditing={editingExpenseId ? handleSaveExpense : handleAddExpense}
             />
-            <Pressable
-              onPress={handleAddExpense}
-              style={[
-                styles.addButton,
-                (!taskInput.trim() || !costInput) && styles.addButtonDisabled,
-              ]}
-              disabled={!taskInput.trim() || !costInput}
-            >
-              <Text style={styles.addButtonText}>+</Text>
-            </Pressable>
+            {editingExpenseId ? (
+              <Pressable
+                onPress={handleSaveExpense}
+                style={[styles.saveExpenseButton, !canSubmit && styles.addButtonDisabled]}
+                disabled={!canSubmit}
+              >
+                <Text style={styles.saveExpenseText}>Save</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleAddExpense}
+                style={[styles.addButton, !canSubmit && styles.addButtonDisabled]}
+                disabled={!canSubmit}
+              >
+                <Text style={styles.addButtonText}>+</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -345,6 +395,21 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingBottom: Spacing.lg,
   },
+  editingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  editingLabel: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+    color: Colors.primary,
+  },
+  editingCancel: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+  },
   addExpenseInputs: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -383,5 +448,19 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.white,
     marginTop: -1,
+  },
+  saveExpenseButton: {
+    height: 44,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...Shadow.sm,
+  },
+  saveExpenseText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.white,
   },
 });

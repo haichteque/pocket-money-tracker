@@ -2,9 +2,10 @@
  * AsyncStorage utilities for persisting entries locally.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Entry } from '@/types';
+import type { Entry, Loan } from '@/types';
 
 const STORAGE_KEY = '@pocket_money_tracker_entries';
+const LOANS_STORAGE_KEY = '@pocket_money_tracker_loans';
 
 export async function loadEntries(): Promise<Entry[]> {
   try {
@@ -43,6 +44,28 @@ export async function updateEntry(updated: Entry): Promise<Entry[]> {
   }
   await saveEntries(entries);
   return entries;
+}
+
+export async function loadLoans(): Promise<Loan[]> {
+  try {
+    const json = await AsyncStorage.getItem(LOANS_STORAGE_KEY);
+    if (json) {
+      return JSON.parse(json) as Loan[];
+    }
+    return [];
+  } catch (error) {
+    console.error('Failed to load loans:', error);
+    return [];
+  }
+}
+
+export async function saveLoans(loans: Loan[]): Promise<void> {
+  try {
+    const json = JSON.stringify(loans);
+    await AsyncStorage.setItem(LOANS_STORAGE_KEY, json);
+  } catch (error) {
+    console.error('Failed to save loans:', error);
+  }
 }
 
 export async function deleteEntry(id: string): Promise<Entry[]> {

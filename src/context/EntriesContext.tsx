@@ -25,6 +25,7 @@ type Action =
   | { type: 'UPDATE_ENTRY'; payload: Entry }
   | { type: 'DELETE_ENTRY'; payload: string }
   | { type: 'ADD_EXPENSE'; payload: { entryId: string; expense: Expense } }
+  | { type: 'UPDATE_EXPENSE'; payload: { entryId: string; expenseId: string; task: string; cost: number } }
   | { type: 'DELETE_EXPENSE'; payload: { entryId: string; expenseId: string } }
   | { type: 'SET_LOADING'; payload: boolean };
 
@@ -62,6 +63,24 @@ function entriesReducer(state: EntriesState, action: Action): EntriesState {
         ),
       };
     }
+    case 'UPDATE_EXPENSE': {
+      return {
+        ...state,
+        entries: state.entries.map((e) =>
+          e.id === action.payload.entryId
+            ? {
+                ...e,
+                expenses: e.expenses.map((exp) =>
+                  exp.id === action.payload.expenseId
+                    ? { ...exp, task: action.payload.task, cost: action.payload.cost }
+                    : exp
+                ),
+                updatedAt: new Date().toISOString(),
+              }
+            : e
+        ),
+      };
+    }
     case 'DELETE_EXPENSE': {
       return {
         ...state,
@@ -92,6 +111,7 @@ interface EntriesContextValue {
   updateEntry: (entry: Entry) => void;
   deleteEntry: (id: string) => void;
   addExpense: (entryId: string, task: string, cost: number) => void;
+  updateExpense: (entryId: string, expenseId: string, task: string, cost: number) => void;
   deleteExpense: (entryId: string, expenseId: string) => void;
   getEntry: (id: string) => Entry | undefined;
 }
@@ -154,6 +174,16 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateExpense = useCallback(
+    (entryId: string, expenseId: string, task: string, cost: number) => {
+      dispatch({
+        type: 'UPDATE_EXPENSE',
+        payload: { entryId, expenseId, task, cost },
+      });
+    },
+    []
+  );
+
   const deleteExpense = useCallback(
     (entryId: string, expenseId: string) => {
       dispatch({ type: 'DELETE_EXPENSE', payload: { entryId, expenseId } });
@@ -176,6 +206,7 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
         updateEntry,
         deleteEntry,
         addExpense,
+        updateExpense,
         deleteExpense,
         getEntry,
       }}

@@ -5,16 +5,24 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Colors, Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
 
-export function EmptyState() {
+interface EmptyStateProps {
+  icon?: string;
+  title?: string;
+  subtitle?: string;
+}
+
+export function EmptyState({
+  icon = '💰',
+  title = 'No entries yet',
+  subtitle = 'Tap the + button to create your first\nbudget entry',
+}: EmptyStateProps) {
   return (
     <View style={styles.container}>
       <View style={styles.iconContainer}>
-        <Text style={styles.icon}>💰</Text>
+        <Text style={styles.icon}>{icon}</Text>
       </View>
-      <Text style={styles.title}>No entries yet</Text>
-      <Text style={styles.subtitle}>
-        Tap the + button to create your first{'\n'}budget entry
-      </Text>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
     </View>
   );
 }
