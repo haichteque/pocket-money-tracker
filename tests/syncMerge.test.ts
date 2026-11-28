@@ -73,10 +73,25 @@ test('exact tie: deletion wins over live', () => {
   assert.equal(r.collection.items.length, 0);
 });
 
-test('exact tie between live versions keeps local', () => {
-  const r = mergeCollection(col([item('a', -10, 'local')]), [live(item('a', -10, 'remote'))], NOW);
-  assert.equal(r.collection.items[0].title, 'local');
+test('identical live versions are not a change', () => {
+  const r = mergeCollection(col([item('a', -10, 'same')]), [live(item('a', -10, 'same'))], NOW);
   assert.equal(r.changed, false);
+});
+
+test('exact-time live conflict resolves the same way on every device', () => {
+  const x = item('a', -10, 'x');
+  const y = item('a', -10, 'y');
+  const onDevice1 = mergeCollection(col([x]), [live(y)], NOW).collection.items[0].title;
+  const onDevice2 = mergeCollection(col([y]), [live(x)], NOW).collection.items[0].title;
+  assert.equal(onDevice1, onDevice2);
+});
+
+test('key order does not affect conflict resolution', () => {
+  const a = item('a', -10, 'same');
+  const reordered = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(a).reverse()))) as Item;
+  const r = mergeCollection(col([a]), [live(reordered)], NOW);
+  assert.equal(r.changed, false);
+  assert.equal(recordsToPush(col([a]), new Map([['a', live(reordered)]]), NOW).length, 0);
 });
 
 test('expired tombstones are dropped from local and ignored from remote', () => {

@@ -3,7 +3,8 @@
  *
  * Model: every record (entry/loan) is either live or a tombstone (a deletion
  * marker). For each id the version with the latest timestamp wins
- * (last-writer-wins); on an exact tie a deletion beats a live record. Whole
+ * (last-writer-wins); on an exact tie a deletion beats a live record, and
+ * two live versions are ordered by content so all devices agree. Whole
  * records are the unit of conflict resolution.
  *
  * No React / Firebase imports here so it can be unit-tested in plain Node.
@@ -49,12 +50,31 @@ export function recordTime<T extends Syncable>(r: SyncRecord<T>): number {
   return r.kind === 'live' ? toTime(r.item.updatedAt) : toTime(r.tombstone.deletedAt);
 }
 
-/** True when `a` should replace `b`: strictly later, or equal time and `a` is a deletion. */
+/** JSON with sorted keys, so equal content always serialises identically. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * True when `a` should replace `b`: strictly later; on equal time a deletion
+ * wins; on equal time between two live versions the one with the greater
+ * canonical content wins, so every device picks the same winner.
+ */
 export function beats<T extends Syncable>(a: SyncRecord<T>, b: SyncRecord<T>): boolean {
   const ta = recordTime(a);
   const tb = recordTime(b);
   if (ta !== tb) return ta > tb;
-  return a.kind === 'dead' && b.kind === 'live';
+  if (a.kind !== b.kind) return a.kind === 'dead';
+  if (a.kind === 'live' && b.kind === 'live') return canonical(a.item) > canonical(b.item);
+  return false;
 }
 
 function isExpired<T extends Syncable>(r: SyncRecord<T>, now: number): boolean {
@@ -75,8 +95,7 @@ export interface MergeResult<T extends Syncable> {
 }
 
 /**
- * Merge remote records into the local collection. On equal live versions the
- * local copy is kept. Result items are ordered newest-created first.
+ * Merge remote records into the local collection. Result items are ordered newest-created first.
  */
 export function mergeCollection<T extends Syncable>(
   local: Collection<T>,
