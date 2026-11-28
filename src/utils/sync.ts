@@ -31,17 +31,16 @@ export function mergeById<T extends { id: string; updatedAt: string }>(
   return Array.from(byId.values());
 }
 
+/**
+ * Returns null when there is no backup yet. Throws if the backup could not be
+ * read, so callers never mistake a failed fetch for an empty backup.
+ */
 export async function fetchUserBackup(uid: string): Promise<UserBackup | null> {
   if (!db) return null;
-  try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    return { entries: data.entries ?? [], loans: data.loans ?? [] };
-  } catch (error) {
-    console.error('Failed to fetch cloud backup:', error);
-    return null;
-  }
+  const snap = await getDoc(doc(db, 'users', uid));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return { entries: data.entries ?? [], loans: data.loans ?? [] };
 }
 
 export async function pushUserBackup(uid: string, partial: UserBackup): Promise<void> {
