@@ -4,24 +4,33 @@
  */
 import React, { createContext, useContext, useEffect, useReducer, useCallback } from 'react';
 import type { Entry, Expense } from '@/types';
-import { loadEntries, saveEntries } from '@/utils/storage';
+import {
+  loadEntries,
+  saveEntries,
+  loadEntryTombstones,
+  saveEntryTombstones,
+} from '@/utils/storage';
+import { withTombstone, type Collection, type Tombstone } from '@/utils/syncMerge';
 import { generateId } from '@/utils/helpers';
 import { useCloudSync } from '@/hooks/useCloudSync';
 
 // ------ State ------
 interface EntriesState {
   entries: Entry[];
+  /** Deletion markers, kept so deletions can sync to other devices. */
+  tombstones: Tombstone[];
   isLoading: boolean;
 }
 
 const initialState: EntriesState = {
   entries: [],
+  tombstones: [],
   isLoading: true,
 };
 
 // ------ Actions ------
 type Action =
-  | { type: 'SET_ENTRIES'; payload: Entry[] }
+  | { type: 'SET_ENTRIES'; payload: Collection<Entry> }
   | { type: 'ADD_ENTRY'; payload: Entry }
   | { type: 'UPDATE_ENTRY'; payload: Entry }
   | { type: 'DELETE_ENTRY'; payload: string }
@@ -33,7 +42,12 @@ type Action =
 function entriesReducer(state: EntriesState, action: Action): EntriesState {
   switch (action.type) {
     case 'SET_ENTRIES':
-      return { ...state, entries: action.payload, isLoading: false };
+      return {
+        ...state,
+        entries: action.payload.items,
+        tombstones: action.payload.tombstones,
+        isLoading: false,
+      };
     case 'ADD_ENTRY':
       return { ...state, entries: [action.payload, ...state.entries] };
     case 'UPDATE_ENTRY':
@@ -49,6 +63,7 @@ function entriesReducer(state: EntriesState, action: Action): EntriesState {
       return {
         ...state,
         entries: state.entries.filter((e) => e.id !== action.payload),
+        tombstones: withTombstone(state.tombstones, action.payload, new Date().toISOString()),
       };
     case 'ADD_EXPENSE': {
       return {
@@ -125,8 +140,8 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
   // Load entries from storage on mount
   useEffect(() => {
     (async () => {
-      const entries = await loadEntries();
-      dispatch({ type: 'SET_ENTRIES', payload: entries });
+      const [entries, tombstones] = await Promise.all([loadEntries(), loadEntryTombstones()]);
+      dispatch({ type: 'SET_ENTRIES', payload: { items: entries, tombstones } });
     })();
   }, []);
 
@@ -134,15 +149,22 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!state.isLoading) {
       saveEntries(state.entries);
+      saveEntryTombstones(state.tombstones);
     }
-  }, [state.entries, state.isLoading]);
+  }, [state.entries, state.tombstones, state.isLoading]);
 
-  // Back up to the cloud when signed in (merges the cloud copy on login first).
+  // Two-way cloud sync while signed in (deletions included).
   const onMerged = useCallback(
-    (merged: Entry[]) => dispatch({ type: 'SET_ENTRIES', payload: merged }),
+    (merged: Collection<Entry>) => dispatch({ type: 'SET_ENTRIES', payload: merged }),
     []
   );
-  useCloudSync({ field: 'entries', items: state.entries, isLoading: state.isLoading, onMerged });
+  useCloudSync({
+    name: 'entries',
+    items: state.entries,
+    tombstones: state.tombstones,
+    isLoading: state.isLoading,
+    onMerged,
+  });
 
   const addEntry = useCallback(
     (title: string, budget: number, currency: string): Entry => {

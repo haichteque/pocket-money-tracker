@@ -4,22 +4,26 @@
  */
 import React, { createContext, useContext, useEffect, useReducer, useCallback } from 'react';
 import type { Loan, LoanDirection, Repayment } from '@/types';
-import { loadLoans, saveLoans } from '@/utils/storage';
+import { loadLoans, saveLoans, loadLoanTombstones, saveLoanTombstones } from '@/utils/storage';
+import { withTombstone, type Collection, type Tombstone } from '@/utils/syncMerge';
 import { generateId, getLoanRemaining, getRepaidAmount, isClearedBalance, MONEY_EPSILON } from '@/utils/helpers';
 import { useCloudSync } from '@/hooks/useCloudSync';
 
 interface LoansState {
   loans: Loan[];
+  /** Deletion markers, kept so deletions can sync to other devices. */
+  tombstones: Tombstone[];
   isLoading: boolean;
 }
 
 const initialState: LoansState = {
   loans: [],
+  tombstones: [],
   isLoading: true,
 };
 
 type Action =
-  | { type: 'SET_LOANS'; payload: Loan[] }
+  | { type: 'SET_LOANS'; payload: Collection<Loan> }
   | { type: 'ADD_LOAN'; payload: Loan }
   | { type: 'UPDATE_LOAN'; payload: Loan }
   | { type: 'DELETE_LOAN'; payload: string }
@@ -30,7 +34,12 @@ type Action =
 function loansReducer(state: LoansState, action: Action): LoansState {
   switch (action.type) {
     case 'SET_LOANS':
-      return { ...state, loans: action.payload, isLoading: false };
+      return {
+        ...state,
+        loans: action.payload.items,
+        tombstones: action.payload.tombstones,
+        isLoading: false,
+      };
     case 'ADD_LOAN':
       return { ...state, loans: [action.payload, ...state.loans] };
     case 'UPDATE_LOAN':
@@ -52,6 +61,7 @@ function loansReducer(state: LoansState, action: Action): LoansState {
       return {
         ...state,
         loans: state.loans.filter((loan) => loan.id !== action.payload),
+        tombstones: withTombstone(state.tombstones, action.payload, new Date().toISOString()),
       };
     case 'ADD_REPAYMENT':
       return {
@@ -115,23 +125,30 @@ export function LoansProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const loans = await loadLoans();
-      dispatch({ type: 'SET_LOANS', payload: loans });
+      const [loans, tombstones] = await Promise.all([loadLoans(), loadLoanTombstones()]);
+      dispatch({ type: 'SET_LOANS', payload: { items: loans, tombstones } });
     })();
   }, []);
 
   useEffect(() => {
     if (!state.isLoading) {
       saveLoans(state.loans);
+      saveLoanTombstones(state.tombstones);
     }
-  }, [state.loans, state.isLoading]);
+  }, [state.loans, state.tombstones, state.isLoading]);
 
-  // Back up to the cloud when signed in (merges the cloud copy on login first).
+  // Two-way cloud sync while signed in (deletions included).
   const onMerged = useCallback(
-    (merged: Loan[]) => dispatch({ type: 'SET_LOANS', payload: merged }),
+    (merged: Collection<Loan>) => dispatch({ type: 'SET_LOANS', payload: merged }),
     []
   );
-  useCloudSync({ field: 'loans', items: state.loans, isLoading: state.isLoading, onMerged });
+  useCloudSync({
+    name: 'loans',
+    items: state.loans,
+    tombstones: state.tombstones,
+    isLoading: state.isLoading,
+    onMerged,
+  });
 
   const addLoan = useCallback(
     (
