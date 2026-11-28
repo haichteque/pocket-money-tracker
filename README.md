@@ -62,6 +62,13 @@ npx expo start
 
 Scan the QR code with **Expo Go** (Android) or the Camera app (iOS) to open the app on your device.
 
+## Cloud Backup (optional)
+
+The app works fully offline out of the box. Signing in on the **Account** tab
+additionally backs up your entries and loans to Firebase and syncs them across
+devices. See [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) for how to create a free
+Firebase project and fill in your `.env` file.
+
 ## Building the APK
 
 This project uses [EAS Build](https://docs.expo.dev/build/introduction/) for cloud builds.
