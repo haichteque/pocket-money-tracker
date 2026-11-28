@@ -2,10 +2,12 @@
  * React Context for loans and repayments.
  * Stored separately from budget entries.
  */
-import React, { createContext, useContext, useEffect, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useCallback, useRef } from 'react';
 import type { Loan, LoanDirection, Repayment } from '@/types';
 import { loadLoans, saveLoans } from '@/utils/storage';
 import { generateId, getLoanRemaining, getRepaidAmount, isClearedBalance, MONEY_EPSILON } from '@/utils/helpers';
+import { useAuth } from '@/context/AuthContext';
+import { fetchUserBackup, pushUserBackup, mergeById } from '@/utils/sync';
 
 interface LoansState {
   loans: Loan[];
@@ -111,6 +113,8 @@ const LoansContext = createContext<LoansContextValue | null>(null);
 
 export function LoansProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(loansReducer, initialState);
+  const { user } = useAuth();
+  const prevUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -122,8 +126,31 @@ export function LoansProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!state.isLoading) {
       saveLoans(state.loans);
+      if (user) {
+        pushUserBackup(user.uid, { loans: state.loans });
+      }
     }
-  }, [state.loans, state.isLoading]);
+  }, [state.loans, state.isLoading, user]);
+
+  // On login (null -> non-null transition), merge in the cloud backup once
+  // local storage has finished loading.
+  useEffect(() => {
+    const uid = user?.uid ?? null;
+    const prevUid = prevUidRef.current;
+    prevUidRef.current = uid;
+
+    if (!prevUid && uid && !state.isLoading) {
+      (async () => {
+        const backup = await fetchUserBackup(uid);
+        if (backup && backup.loans) {
+          const merged = mergeById(state.loans, backup.loans);
+          dispatch({ type: 'SET_LOANS', payload: merged });
+        } else {
+          pushUserBackup(uid, { loans: state.loans });
+        }
+      })();
+    }
+  }, [user, state.isLoading, state.loans]);
 
   const addLoan = useCallback(
     (

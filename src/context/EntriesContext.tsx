@@ -2,10 +2,12 @@
  * React Context for managing entries state across screens.
  * Syncs to AsyncStorage on every mutation.
  */
-import React, { createContext, useContext, useEffect, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useCallback, useRef } from 'react';
 import type { Entry, Expense } from '@/types';
 import { loadEntries, saveEntries } from '@/utils/storage';
 import { generateId } from '@/utils/helpers';
+import { useAuth } from '@/context/AuthContext';
+import { fetchUserBackup, pushUserBackup, mergeById } from '@/utils/sync';
 
 // ------ State ------
 interface EntriesState {
@@ -120,6 +122,8 @@ const EntriesContext = createContext<EntriesContextValue | null>(null);
 
 export function EntriesProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(entriesReducer, initialState);
+  const { user } = useAuth();
+  const prevUidRef = useRef<string | null>(null);
 
   // Load entries from storage on mount
   useEffect(() => {
@@ -133,8 +137,31 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!state.isLoading) {
       saveEntries(state.entries);
+      if (user) {
+        pushUserBackup(user.uid, { entries: state.entries });
+      }
     }
-  }, [state.entries, state.isLoading]);
+  }, [state.entries, state.isLoading, user]);
+
+  // On login (null -> non-null transition), merge in the cloud backup once
+  // local storage has finished loading.
+  useEffect(() => {
+    const uid = user?.uid ?? null;
+    const prevUid = prevUidRef.current;
+    prevUidRef.current = uid;
+
+    if (!prevUid && uid && !state.isLoading) {
+      (async () => {
+        const backup = await fetchUserBackup(uid);
+        if (backup && backup.entries) {
+          const merged = mergeById(state.entries, backup.entries);
+          dispatch({ type: 'SET_ENTRIES', payload: merged });
+        } else {
+          pushUserBackup(uid, { entries: state.entries });
+        }
+      })();
+    }
+  }, [user, state.isLoading, state.entries]);
 
   const addEntry = useCallback(
     (title: string, budget: number, currency: string): Entry => {
