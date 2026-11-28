@@ -15,12 +15,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, FontSize, FontWeight, BorderRadius } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useSyncStatus } from '@/utils/syncStatus';
 
 type Mode = 'signin' | 'signup';
 
 export default function AccountScreen() {
   const { user, isAuthLoading, authError, isSubmitting, signIn, signUp, signOutUser, resetPassword, clearAuthError } =
     useAuth();
+  const syncStatus = useSyncStatus();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,7 +71,13 @@ export default function AccountScreen() {
             <Text style={styles.label}>Signed in as</Text>
             <Text style={styles.emailText}>{user.email}</Text>
           </View>
-          <Text style={styles.statusText}>☁ Backed up to the cloud</Text>
+          {syncStatus.state === 'error' ? (
+            <Text style={styles.errorText}>{syncStatus.error}</Text>
+          ) : (
+            <Text style={styles.statusText}>
+              {syncStatus.state === 'synced' ? '☁ Synced with the cloud' : '☁ Connecting…'}
+            </Text>
+          )}
           <Pressable style={styles.logoutButton} onPress={signOutUser}>
             <Text style={styles.logoutText}>Log Out</Text>
           </Pressable>
