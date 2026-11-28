@@ -49,7 +49,9 @@ const denied = async (fn: () => Promise<unknown>) => {
     return (e as { code?: string }).code === 'permission-denied';
   }
 };
-const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+// Fixed base so timestamps stay ordered however long the network steps take.
+const BASE = Date.now();
+const at = (ms: number) => new Date(BASE + ms).toISOString();
 const item = (id: string, updatedMs: number, title: string): Item => ({
   id,
   title,
