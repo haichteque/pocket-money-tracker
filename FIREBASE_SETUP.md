@@ -1,8 +1,8 @@
 # Firebase Setup (optional cloud backup)
 
 Pocket Money Tracker works fully offline with no account needed. Signing in via
-the **Account** tab additionally backs up your entries and loans to Firebase so
-they sync across devices. This is entirely optional.
+the **Account** tab additionally backs up your entries and loans to Firebase and
+keeps them in sync across devices, including deletions. This is entirely optional.
 
 To enable it, create your own free Firebase project and fill in `.env`:
 
@@ -23,21 +23,18 @@ In the project console: **Authentication** → **Sign-in method** → enable the
 
 ## 4. Set security rules
 
-Still in Firestore, go to the **Rules** tab and replace the contents with:
+Still in Firestore, go to the **Rules** tab, replace the contents with the
+contents of [`firestore.rules`](./firestore.rules) from this repo, and click
+**Publish**.
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
+Each signed-in user can only read and write their own records
+(`users/{uid}/entries/*` and `users/{uid}/loans/*`) — nothing else is allowed.
 
-This means each signed-in user can only read and write their own backup
-document — nothing else is allowed. Click **Publish**.
+> **Upgrading from an earlier version of this guide?** Older instructions used
+> a rule for a single `users/{uid}` document. Data is now stored as one
+> document per entry/loan, so you must publish the new rules or the Account
+> tab will report a permission error. The old `users/{uid}` document is no
+> longer used and can be deleted from the Firestore console.
 
 ## 5. Register a web app and get your config
 
@@ -78,3 +75,16 @@ app bundle is built.
 
 That's it — open the **Account** tab in the app, create an account or sign
 in, and your data will start syncing.
+
+## How sync behaves
+
+- Changes sync in both directions in real time while you're signed in.
+- Deletions sync too. Deletion markers are kept for 180 days; a device that
+  stays offline longer than that and still holds a deleted record could bring
+  it back.
+- The newest edit to a record wins (based on device clocks). If the same entry
+  is edited on two devices at once, the later edit replaces the earlier one.
+- Signing in on a device that already holds another account's data clears that
+  data first, so accounts never mix. Data is safe in the cloud of the account it
+  belonged to.
+- The Account tab shows whether sync is working, and why if it isn't.

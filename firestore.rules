@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // One document per synced record: users/{uid}/entries/{id} and
+    // users/{uid}/loans/{id}. A signed-in user can only touch their own.
+    match /users/{uid}/{collection}/{docId} {
+      allow read, delete: if isOwner(uid) && collection in ['entries', 'loans'];
+      allow create, update: if isOwner(uid)
+        && collection in ['entries', 'loans']
+        && request.resource.data.id == docId;
+    }
+  }
+}
