@@ -23,6 +23,15 @@ function LoansIcon({ color }: { color: ColorValue }) {
   );
 }
 
+function AccountIcon({ color }: { color: ColorValue }) {
+  return (
+    <View style={styles.accountIcon}>
+      <View style={[styles.accountHead, { backgroundColor: color }]} />
+      <View style={[styles.accountBody, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 export default function TabLayout() {
   return (
     <Tabs
@@ -54,6 +63,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <LoansIcon color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="account"
+        options={{
+          title: 'Account',
+          tabBarIcon: ({ color }) => <AccountIcon color={color} />,
+        }}
+      />
     </Tabs>
   );
 }
@@ -78,5 +94,23 @@ const styles = StyleSheet.create({
   },
   loansLine: {
     height: 1.5,
+  },
+  accountIcon: {
+    width: 18,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  accountHead: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginBottom: 2,
+  },
+  accountBody: {
+    width: 16,
+    height: 7,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
   },
 });
